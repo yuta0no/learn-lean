@@ -33,7 +33,9 @@
   a { color: var(--accent); }
   header { padding: 20px 16px 12px; max-width: 1500px; margin: 0 auto; }
   h1 { font-size: 1.35rem; margin: 0 0 4px; text-wrap: balance; }
-  header p { margin: 0; color: var(--muted); max-width: 75ch; }
+  header p { margin: 0; max-width: 100ch; text-wrap: pretty; }
+  header .hint { max-width: none; margin-top: 6px; color: var(--muted); font-size: 0.9rem; }
+  header a { white-space: nowrap; }
   .bar {
     display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center;
     margin-top: 14px; font-size: 0.9rem;
@@ -111,6 +113,7 @@
 <header>
   <h1 id="title"></h1>
   <p id="intro"></p>
+  <p class="hint" id="hint"></p>
   <div class="bar">
     <label><input type="checkbox" id="t-defs"> Show definitions</label>
     <label><input type="checkbox" id="t-reduce"> Hide edges implied by a longer path</label>
@@ -147,7 +150,8 @@ const state = { defs: false, reduce: false, selected: null, hover: null };
 let view = { nodes: [], edges: [] };
 
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const linkify = s => esc(s).replace(/https?:\/\/[^\s<]+[^\s<.,)]/g, u => `<a href="${u}">${u}</a>`);
+const code = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+const linkify = s => esc(s).replace(/https?:\/\/[^\s<]+[^\s<.,)]/g, u => `<a href="${u}">${u.replace(/^https?:\/\//, '')}</a>`);
 
 function adjacency(edges) {
   const preds = new Map(), succs = new Map();
@@ -370,7 +374,7 @@ function openPop(id) {
   pop.innerHTML = `<div class="pop-body">
     <form method="dialog"><button class="close" aria-label="Close">×</button></form>
     <h2 class="mono" id="pop-title">${esc(n.id)}</h2>
-    <div class="meta">${esc(n.kind)} · ${esc(sectionName(n.section))} · ${src}</div>
+    <div class="meta">${esc(n.kind)} · ${code(sectionName(n.section))} · ${src}</div>
     ${statement}
     <h3>Lean</h3><pre>${esc(n.stmt)}</pre>
     <h3>Uses</h3><div class="chips">${chips(uses)}</div>
@@ -401,14 +405,17 @@ function select(id) {
 function init() {
   document.getElementById('title').textContent = `${DATA.title} — dependency graph`;
   const count = k => DATA.nodes.filter(n => n.kind === k).length;
-  const stats = `${count('lemma')} lemmas, ${count('theorem')} theorem(s) and `
-    + `${DATA.nodes.filter(n => n.isDef).length} definitions. `
-    + 'An arrow points from a declaration to one that uses it; '
-    + 'hover a node to trace everything it relies on and everything that relies on it, and click it to read its statement.';
+  const plural = (k, word) => `${k} ${word}${k === 1 ? '' : 's'}`;
   const first = DATA.moduleDoc.split(/\n\s*\n/)[0].replace(/\s+/g, ' ');
-  document.getElementById('intro').innerHTML = (first ? linkify(first) + ' ' : '') + esc(stats);
+  document.getElementById('intro').innerHTML = linkify(first);
+  document.getElementById('intro').hidden = !first;
+  document.getElementById('hint').textContent =
+    `${plural(count('lemma'), 'lemma')}, ${plural(count('theorem'), 'theorem')} and `
+    + `${plural(DATA.nodes.filter(n => n.isDef).length, 'definition')}. `
+    + 'An arrow points from a declaration to one that uses it. '
+    + 'Hover a node to trace its dependencies; click it to read its statement.';
   document.getElementById('legend').innerHTML = DATA.sections.map(s =>
-    `<span><i style="--c:${sectionColour.get(s)}">${esc(sectionNum(s))}</i>${esc(sectionName(s).replace(/^\d+\.\s*/, ''))}</span>`).join('');
+    `<span><i style="--c:${sectionColour.get(s)}">${esc(sectionNum(s))}</i><span>${code(sectionName(s).replace(/^\d+\.\s*/, ''))}</span></span>`).join('');
 
   const graph = document.getElementById('graph');
   const nodeOf = e => e.target.closest && e.target.closest('.node');
