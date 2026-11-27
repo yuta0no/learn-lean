@@ -52,28 +52,30 @@
   main { padding: 0 16px 32px; max-width: 1500px; margin: 0 auto; }
   #graph { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: auto; }
   #graph svg { display: block; margin: 0 auto; }
-  #pop {
-    width: min(46rem, calc(100vw - 32px)); max-height: 86vh; padding: 0; overflow: auto;
-    background: var(--panel); color: var(--text);
-    border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 48px rgb(0 0 0 / 0.3);
+  #detail {
+    margin-top: 16px; padding: 16px 20px 18px; scroll-margin-bottom: 16px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
   }
-  #pop::backdrop { background: rgb(0 0 0 / 0.4); }
-  .pop-body { padding: 18px 20px 20px; }
-  #pop .close {
+  #detail .empty { margin: 0; color: var(--muted); }
+  #detail .close {
     float: right; margin: -4px -6px 0 12px; width: 32px; height: 32px; border-radius: 8px;
     border: 1px solid var(--line); background: var(--bg); color: var(--text);
     font-size: 18px; line-height: 1; cursor: pointer;
   }
-  #pop h2 { font-size: 1.05rem; margin: 0 0 2px; overflow-wrap: anywhere; }
-  #pop .meta { color: var(--muted); font-size: 0.85rem; }
-  #pop h3 {
+  #detail h2 { font-size: 1.05rem; margin: 0 0 2px; overflow-wrap: anywhere; }
+  #detail .meta { color: var(--muted); font-size: 0.85rem; }
+  #detail h3 {
     font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;
-    color: var(--muted); margin: 18px 0 6px;
+    color: var(--muted); margin: 16px 0 6px;
   }
-  #pop pre {
+  #detail pre {
     margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--bg);
     border: 1px solid var(--line); font-size: 12.5px; line-height: 1.55;
     white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 28px; }
+  @media (min-width: 1000px) {
+    .cols.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   }
   .tex p { margin: 0 0 8px; }
   .tex ul, .tex ol { margin: 0 0 8px; padding-left: 1.5em; }
@@ -122,7 +124,7 @@
 </header>
 <main>
   <div id="graph"></div>
-  <dialog id="pop" aria-labelledby="pop-title"></dialog>
+  <section id="detail" aria-live="polite" aria-label="Selected declaration"></section>
 </main>
 <script>
 const DATA = /*__DATA__*/null;
@@ -362,35 +364,41 @@ function chips(ids) {
     `<button data-go="${esc(id)}" style="--c:${colour(byId.get(id))}">${esc(id)}</button>`).join('');
 }
 
-function openPop(id) {
-  const n = byId.get(id), pop = document.getElementById('pop');
+function renderDetail() {
+  const n = byId.get(state.selected), detail = document.getElementById('detail');
+  if (!n) {
+    detail.innerHTML = '<p class="empty">Click a declaration in the graph to show its statement here.</p>';
+    return;
+  }
   const uses = DATA.edges.filter(e => e[1] === n.id).map(e => e[0]);
   const usedBy = DATA.edges.filter(e => e[0] === n.id).map(e => e[1]);
   const lines = n.endLine > n.line ? `lines ${n.line}–${n.endLine}` : `line ${n.line}`;
   const src = DATA.sourceUrl
     ? `<a href="${esc(DATA.sourceUrl)}#L${n.line}-L${n.endLine}">${lines}</a>` : lines;
-  const statement = n.tex ? `<h3>Statement</h3><div class="tex">${n.tex}</div>`
-    : n.doc ? `<h3>Description</h3><p>${linkify(n.doc)}</p>` : '';
-  pop.innerHTML = `<div class="pop-body">
-    <form method="dialog"><button class="close" aria-label="Close">×</button></form>
-    <h2 class="mono" id="pop-title">${esc(n.id)}</h2>
+  const statement = n.tex ? `<div><h3>Statement</h3><div class="tex">${n.tex}</div></div>`
+    : n.doc ? `<div><h3>Description</h3><p>${linkify(n.doc)}</p></div>` : '';
+  detail.innerHTML = `
+    <button class="close" data-clear aria-label="Clear selection">×</button>
+    <h2 class="mono">${esc(n.id)}</h2>
     <div class="meta">${esc(n.kind)} · ${code(sectionName(n.section))} · ${src}</div>
-    ${statement}
-    <h3>Lean</h3><pre>${esc(n.stmt)}</pre>
-    <h3>Uses</h3><div class="chips">${chips(uses)}</div>
-    <h3>Used by</h3><div class="chips">${chips(usedBy)}</div></div>`;
-  const tex = pop.querySelector('.tex');
+    <div class="cols ${statement ? 'two' : ''}">
+      ${statement}
+      <div><h3>Lean</h3><pre>${esc(n.stmt)}</pre></div>
+    </div>
+    <div class="cols two">
+      <div><h3>Uses</h3><div class="chips">${chips(uses)}</div></div>
+      <div><h3>Used by</h3><div class="chips">${chips(usedBy)}</div></div>
+    </div>`;
+  const tex = detail.querySelector('.tex');
   if (tex && window.renderMathInElement) {
     renderMathInElement(tex, {
       delimiters: [{ left: '\\[', right: '\\]', display: true }, { left: '$', right: '$', display: false }],
       throwOnError: false, strict: false,
     });
   }
-  if (!pop.open) pop.showModal();
-  pop.scrollTop = 0;
 }
 
-// Selecting a declaration keeps its dependencies traced in the graph and opens its statement.
+// Selecting a declaration traces its dependencies in the graph and shows its statement below.
 function select(id) {
   state.selected = id;
   const n = byId.get(id);
@@ -399,7 +407,9 @@ function select(id) {
     document.getElementById('t-defs').checked = true;
     render();
   } else highlight();
-  if (n) openPop(id);
+  renderDetail();
+  // Scroll only as far as needed, so the graph stays on screen where possible.
+  if (n) document.getElementById('detail').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 function init() {
@@ -413,7 +423,7 @@ function init() {
     `${plural(count('lemma'), 'lemma')}, ${plural(count('theorem'), 'theorem')} and `
     + `${plural(DATA.nodes.filter(n => n.isDef).length, 'definition')}. `
     + 'An arrow points from a declaration to one that uses it. '
-    + 'Hover a node to trace its dependencies; click it to read its statement.';
+    + 'Hover a node to trace its dependencies; click it to show its statement below the graph.';
   document.getElementById('legend').innerHTML = DATA.sections.map(s =>
     `<span><i style="--c:${sectionColour.get(s)}">${esc(sectionNum(s))}</i><span>${code(sectionName(s).replace(/^\d+\.\s*/, ''))}</span></span>`).join('');
 
@@ -431,16 +441,17 @@ function init() {
     if (id !== state.hover) { state.hover = id; highlight(); }
   });
   graph.addEventListener('mouseleave', () => { state.hover = null; highlight(); });
-  const pop = document.getElementById('pop');
-  pop.addEventListener('click', e => {
+  document.getElementById('detail').addEventListener('click', e => {
     const b = e.target.closest('[data-go]');
     if (b) select(b.dataset.go);
-    else if (e.target === pop) pop.close();   // click on the backdrop
+    else if (e.target.closest('[data-clear]')) select(null);
   });
   document.getElementById('t-defs').addEventListener('change', e => { state.defs = e.target.checked; render(); });
   document.getElementById('t-reduce').addEventListener('change', e => { state.reduce = e.target.checked; render(); });
 
   render();
+  renderDetail();
+  addEventListener('load', renderDetail);   // KaTeX may load after the first render
 }
 
 if (typeof document !== 'undefined') init();
