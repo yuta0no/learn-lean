@@ -198,6 +198,9 @@ def main():
                     help="URL of the Lean file on GitHub; nodes link to their lines")
     ap.add_argument("--tex", help="LaTeX file with one statement per declaration, each in "
                     r"\begin{lemma}[\texttt{name}] ... \end{lemma} (or definition/theorem)")
+    ap.add_argument("--page", action="append", default=[], metavar="HTML",
+                    help="extra HTML page to publish next to the graph and link from its header "
+                    "(repeatable); the link text is the page's <title>")
     ap.add_argument("--json", action="store_true", help="print the graph as JSON and exit")
     args = ap.parse_args()
 
@@ -210,6 +213,11 @@ def main():
     missing = [n["id"] for n in data["nodes"] if tex and not n["tex"]]
     if missing:
         print("no LaTeX statement for: " + ", ".join(missing))
+    pages = [Path(f) for f in args.page]
+    data["links"] = []
+    for page in pages:
+        m = re.search(r"<title>(.*?)</title>", page.read_text(encoding="utf-8"), re.S)
+        data["links"].append({"href": page.name, "title": m.group(1).strip() if m else page.stem})
     if args.json:
         print(json.dumps(data, ensure_ascii=False, indent=1))
         return
@@ -221,6 +229,8 @@ def main():
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
+    for page in pages:
+        (out.parent / page.name).write_bytes(page.read_bytes())
     print(f"{out}: {len(data['nodes'])} declarations, {len(data['edges'])} edges")
 
 

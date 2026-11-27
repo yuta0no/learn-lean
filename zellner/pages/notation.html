@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notation</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+  :root {
+    --bg: #fbfbfa; --panel: #ffffff; --text: #1c1e21; --muted: #5f6672; --line: #d9dce1;
+    --accent: #1d4ed8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161a; --panel: #1c1f25; --text: #e7e9ec; --muted: #9ba3af; --line: #343944;
+      --accent: #8ab4ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 1250px; margin: 0 auto; padding: 20px 16px 48px; }
+  a { color: var(--accent); }
+  code { font: 0.88em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  h1 { font-size: 1.35rem; margin: 10px 0 6px; }
+  h2 { font-size: 1.05rem; margin: 30px 0 8px; }
+  p { margin: 0 0 10px; max-width: 85ch; text-wrap: pretty; }
+  .muted { color: var(--muted); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 860px; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  tr:last-child td { border-bottom: none; }
+  th {
+    font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);
+    font-weight: 600; white-space: nowrap;
+  }
+  td:nth-child(1) { font-weight: 600; }
+  td:nth-child(2), td:nth-child(4) { white-space: nowrap; }
+  td:nth-child(5) { min-width: 17rem; }
+  td:nth-child(3) code { white-space: nowrap; }
+  .theorem { padding: 14px 18px; }
+  .theorem p { max-width: none; }
+  .katex-display { margin: 0.7em 0; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+  li { margin: 6px 0; max-width: 85ch; }
+</style>
+</head>
+<body>
+<main>
+  <a href="./">← Dependency graph</a>
+  <h1>Notation</h1>
+  <p>
+    The formalization proves Theorem 1 of Knoblauch, Jewson and Damoulas (2019),
+    <a href="https://arxiv.org/abs/1904.02063">arxiv.org/abs/1904.02063</a>.
+    This page lists the paper's symbols and the name each one has in
+    <code>Zellner/Basic.lean</code> and in the statements shown under the dependency graph (the “Graph page” column).
+  </p>
+
+  <h2>Symbols</h2>
+  <div class="card scroll">
+    <table>
+      <thead>
+        <tr><th>Object</th><th>Paper</th><th>Lean</th><th>Graph page</th><th>Meaning</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Parameter</td>
+          <td>$\boldsymbol\theta \in \boldsymbol\Theta$</td>
+          <td><code>θ : Θ</code></td>
+          <td>$\theta : \Theta$</td>
+          <td>The parameter of interest and the parameter space. In Lean, <code>Θ</code> is any measure
+            space, and $d\theta$ is its measure.</td>
+        </tr>
+        <tr>
+          <td>Prior</td>
+          <td>$\pi(\boldsymbol\theta)$</td>
+          <td><code>p₀</code></td>
+          <td>$p_0$</td>
+          <td>The prior belief about $\boldsymbol\theta$, a probability density on $\boldsymbol\Theta$.</td>
+        </tr>
+        <tr>
+          <td>Observations</td>
+          <td>$x_{1:n}$, i.e. $x_1, \dots, x_n$</td>
+          <td class="muted">—</td>
+          <td class="muted">—</td>
+          <td>The $n$ observed data points. They are fixed throughout, so they do not appear in Lean.</td>
+        </tr>
+        <tr>
+          <td>Loss</td>
+          <td>$\ell(\boldsymbol\theta, x_i)$</td>
+          <td class="muted">—</td>
+          <td class="muted">—</td>
+          <td>The loss of parameter $\boldsymbol\theta$ on observation $x_i$. Standard Bayesian inference
+            is the case $\ell(\boldsymbol\theta, x_i) = -\log p(x_i \mid \boldsymbol\theta)$.</td>
+        </tr>
+        <tr>
+          <td>Cumulative loss</td>
+          <td>$\sum_{i=1}^{n} \ell(\boldsymbol\theta, x_i)$</td>
+          <td><code>L</code></td>
+          <td>$L(\theta)$</td>
+          <td>The total loss over all observations, as a function of $\boldsymbol\theta$ alone. Because
+            the data are fixed, Lean treats it as a single function <code>L : Θ → ℝ</code>.</td>
+        </tr>
+        <tr>
+          <td>Candidate posterior</td>
+          <td>$q \in \mathcal{P}(\boldsymbol\Theta)$</td>
+          <td><code>q</code>, with<br><code>Admissible p₀ L q</code></td>
+          <td>$q \in \mathcal{A}(p_0, L)$</td>
+          <td>A distribution over $\boldsymbol\Theta$ competing to be the posterior;
+            $\mathcal{P}(\boldsymbol\Theta)$ is the set of all probability measures on
+            $\boldsymbol\Theta$. Lean works with densities; see the differences below.</td>
+        </tr>
+        <tr>
+          <td>KL divergence</td>
+          <td>$\mathrm{KLD}(q \,\|\, \pi)$</td>
+          <td><code>kl q p₀</code></td>
+          <td>$\mathrm{KL}(q \,\|\, p_0)$</td>
+          <td>$\mathbb{E}_{q(\boldsymbol\theta)}\!\left[\log \dfrac{q(\boldsymbol\theta)}{\pi(\boldsymbol\theta)}\right]$,
+            the penalty for moving away from the prior.</td>
+        </tr>
+        <tr>
+          <td>Normalizing constant</td>
+          <td>$Z$</td>
+          <td><code>Z p₀ L</code></td>
+          <td>$Z_{p_0, L}$</td>
+          <td>$\displaystyle\int_{\boldsymbol\Theta} \exp\Bigl\{-\sum_{i=1}^{n} \ell(\boldsymbol\theta, x_i)\Bigr\}\,
+            \pi(\boldsymbol\theta)\, d\boldsymbol\theta$, also called the partition function.</td>
+        </tr>
+        <tr>
+          <td>Generalized Bayes posterior</td>
+          <td>$q^{\ast}_{\mathrm{B}}(\boldsymbol\theta)$</td>
+          <td><code>qB p₀ L</code></td>
+          <td>$q_{B}$</td>
+          <td>$\dfrac{1}{Z}\, \pi(\boldsymbol\theta) \displaystyle\prod_{i=1}^{n} \exp\{-\ell(\boldsymbol\theta, x_i)\}$.
+            The asterisk marks it as the solution of an optimization problem.</td>
+        </tr>
+        <tr>
+          <td>Objective</td>
+          <td>$\mathbb{E}_{q(\boldsymbol\theta)}\!\Bigl[\sum_{i=1}^{n} \ell(\boldsymbol\theta, x_i)\Bigr] + \mathrm{KLD}(q \,\|\, \pi)$</td>
+          <td><code>objective p₀ L q</code></td>
+          <td>$\mathcal{L}_{p_0, L}(q)$</td>
+          <td>Expected loss under $q$ plus the KL penalty; the quantity being minimized. The paper gives
+            it no symbol of its own.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Theorem 1 in the paper's notation</h2>
+  <div class="card theorem">
+    <p>If</p>
+    \[ Z = \int_{\boldsymbol\Theta} \exp\Bigl\{-\sum_{i=1}^{n} \ell(\boldsymbol\theta, x_i)\Bigr\}\,
+       \pi(\boldsymbol\theta)\, d\boldsymbol\theta < \infty, \]
+    <p>then the minimizer below exists and is the generalized Bayes posterior:</p>
+    \[ q^{\ast}_{\mathrm{B}}(\boldsymbol\theta)
+       = \operatorname*{arg\,min}_{q \in \mathcal{P}(\boldsymbol\Theta)}
+         \Bigl\{ \mathbb{E}_{q(\boldsymbol\theta)}\Bigl[\sum_{i=1}^{n} \ell(\boldsymbol\theta, x_i)\Bigr]
+         + \mathrm{KLD}(q \,\|\, \pi) \Bigr\},
+       \qquad
+       q^{\ast}_{\mathrm{B}}(\boldsymbol\theta) \propto \pi(\boldsymbol\theta) \prod_{i=1}^{n} \exp\{-\ell(\boldsymbol\theta, x_i)\}. \]
+  </div>
+  <p class="muted" style="margin-top:8px">Section 2.2 of the paper, equations (2) and (3). The wording here is a paraphrase.</p>
+
+  <h2>Where the Lean statement differs</h2>
+  <ul>
+    <li><strong>Densities instead of measures.</strong> The paper minimizes over all probability
+      measures $\mathcal{P}(\boldsymbol\Theta)$. Lean minimizes over probability densities
+      (<code>IsDensity</code>) with respect to the measure on <code>Θ</code>.</li>
+    <li><strong>Admissible candidates.</strong> <code>Admissible p₀ L q</code> asks that $q$ is a
+      probability density, that $q = 0$ almost everywhere on $\{\pi = 0\}$, and that the integrand of
+      the objective is integrable. These are the candidates with a finite objective.</li>
+    <li><strong>The objective is one integral.</strong> Lean defines it as
+      $\int q(\theta)\,\bigl(L(\theta) + \log \tfrac{q(\theta)}{p_0(\theta)}\bigr)\, d\theta$ rather than
+      as a sum of two terms. The two agree whenever the expected loss and the KL divergence are both
+      finite.</li>
+    <li><strong>Uniqueness is almost everywhere.</strong> Lean proves that any admissible minimizer
+      equals <code>qB p₀ L</code> almost everywhere.</li>
+  </ul>
+</main>
+<script>
+  addEventListener('load', () => {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [{ left: '\\[', right: '\\]', display: true }, { left: '$', right: '$', display: false }],
+        throwOnError: false, strict: false,
+      });
+    }
+  });
+</script>
+</body>
+</html>

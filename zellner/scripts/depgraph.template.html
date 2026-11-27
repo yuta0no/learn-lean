@@ -36,6 +36,8 @@
   header p { margin: 0; max-width: 100ch; text-wrap: pretty; }
   header .hint { max-width: none; margin-top: 6px; color: var(--muted); font-size: 0.9rem; }
   header a { white-space: nowrap; }
+  #links { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  #links:empty { display: none; }
   .bar {
     display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center;
     margin-top: 14px; font-size: 0.9rem;
@@ -120,6 +122,7 @@
 <header>
   <h1 id="title"></h1>
   <p id="intro"></p>
+  <nav id="links"></nav>
   <p class="hint" id="hint"></p>
   <div class="bar">
     <label><input type="checkbox" id="t-defs"> Show definitions</label>
@@ -427,6 +430,8 @@ function init() {
   const first = DATA.moduleDoc.split(/\n\s*\n/)[0].replace(/\s+/g, ' ');
   document.getElementById('intro').innerHTML = linkify(first);
   document.getElementById('intro').hidden = !first;
+  document.getElementById('links').innerHTML = (DATA.links || []).map(l =>
+    `<a href="${esc(l.href)}">${esc(l.title)} →</a>`).join('');
   document.getElementById('hint').textContent =
     `${plural(count('lemma'), 'lemma')}, ${plural(count('theorem'), 'theorem')} and `
     + `${plural(DATA.nodes.filter(n => n.isDef).length, 'definition')}. `
