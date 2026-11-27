@@ -1,0 +1,37 @@
+name: Dependency graph (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - zellner/Zellner/Basic.lean
+      - zellner/scripts/**
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the graph
+        run: >
+          python3 zellner/scripts/depgraph.py zellner/Zellner/Basic.lean
+          -o _site/index.html
+          --title "Zellner/Basic.lean"
+          --source-url "https://github.com/${{ github.repository }}/blob/${{ github.sha }}/zellner/Zellner/Basic.lean"
+      - uses: actions/upload-pages-artifact@v3
+      - id: deployment
+        uses: actions/deploy-pages@v4

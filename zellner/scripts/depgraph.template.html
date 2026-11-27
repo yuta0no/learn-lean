@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__ · dependency graph</title>
+<style>
+  :root {
+    --bg: #fbfbfa; --panel: #ffffff; --text: #1c1e21; --muted: #5f6672; --line: #d9dce1;
+    --edge: #9aa1ad; --accent: #1d4ed8;
+    --s0: #6b7280; --s1: #2563eb; --s2: #0f766e; --s3: #b45309; --s4: #7c3aed;
+    --s5: #be123c; --s6: #15803d; --s7: #0e7490;
+    --tint: 12%;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161a; --panel: #1c1f25; --text: #e7e9ec; --muted: #9ba3af; --line: #343944;
+      --edge: #6b7280; --accent: #8ab4ff;
+      --s0: #9ca3af; --s1: #60a5fa; --s2: #2dd4bf; --s3: #fbbf24; --s4: #a78bfa;
+      --s5: #fb7185; --s6: #4ade80; --s7: #22d3ee;
+      --tint: 18%;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  code, pre, .mono, svg text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  a { color: var(--accent); }
+  header { padding: 20px 16px 12px; max-width: 1500px; margin: 0 auto; }
+  h1 { font-size: 1.35rem; margin: 0 0 4px; text-wrap: balance; }
+  header p { margin: 0; color: var(--muted); max-width: 75ch; }
+  .bar {
+    display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center;
+    margin-top: 14px; font-size: 0.9rem;
+  }
+  .bar label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i {
+    width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid var(--c);
+    background: color-mix(in srgb, var(--c) var(--tint), var(--panel));
+  }
+  main {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px;
+    padding: 0 16px 32px; max-width: 1500px; margin: 0 auto;
+  }
+  @media (min-width: 1000px) {
+    main { grid-template-columns: minmax(0, 1fr) 24rem; align-items: start; }
+    #panel { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+  }
+  #graph, #panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  #graph { overflow: auto; }
+  #graph svg { display: block; margin: 0 auto; }
+  #panel { padding: 16px; }
+  #panel h2 { font-size: 1rem; margin: 0 0 2px; overflow-wrap: anywhere; }
+  #panel .meta { color: var(--muted); font-size: 0.85rem; margin-bottom: 10px; }
+  #panel pre {
+    margin: 10px 0; padding: 10px 12px; border-radius: 8px; background: var(--bg);
+    border: 1px solid var(--line); font-size: 12.5px; line-height: 1.55;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  #panel h3 {
+    font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--muted); margin: 14px 0 6px;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button {
+    font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--text);
+    padding: 3px 8px; border-radius: 6px; cursor: pointer; border: 1.5px solid var(--c);
+    background: color-mix(in srgb, var(--c) var(--tint), var(--panel));
+  }
+  .chips em { color: var(--muted); font-size: 0.85rem; }
+
+  .node { cursor: pointer; outline: none; }
+  .node rect {
+    fill: color-mix(in srgb, var(--c) var(--tint), var(--panel));
+    stroke: var(--c); stroke-width: 1.5;
+  }
+  .node text { fill: var(--text); font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+  .node.theorem rect { stroke-width: 3; }
+  .node.theorem text { font-weight: 700; }
+  .node.sel rect, .node:focus-visible rect { stroke-width: 3.5; }
+  .node:focus-visible rect { stroke: var(--accent); }
+  .edge { fill: none; stroke: var(--edge); stroke-width: 1.3; }
+  .edge.hl { stroke: var(--accent); stroke-width: 2; }
+  .dim { opacity: 0.16; }
+  .node, .edge { transition: opacity 0.12s; }
+  #arrow path { fill: var(--edge); }
+  #arrow-hl path { fill: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <p id="intro"></p>
+  <div class="bar">
+    <label><input type="checkbox" id="t-defs"> Show definitions</label>
+    <label><input type="checkbox" id="t-reduce"> Hide edges implied by a longer path</label>
+    <div class="legend" id="legend"></div>
+  </div>
+</header>
+<main>
+  <div id="graph"></div>
+  <aside id="panel"></aside>
+</main>
+<script>
+const DATA = /*__DATA__*/null;
+
+const byId = new Map(DATA.nodes.map(n => [n.id, n]));
+const sectionIndex = s => DATA.sections.indexOf(s) % 8;
+const colour = n => `var(--s${sectionIndex(n.section)})`;
+const sectionName = s => s || 'Definitions';
+const state = { defs: false, reduce: false, selected: null, hover: null };
+let view = { nodes: [], edges: [] };
+
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const linkify = s => esc(s).replace(/https?:\/\/[^\s<]+[^\s<.,)]/g, u => `<a href="${u}">${u}</a>`);
+
+function adjacency(edges) {
+  const preds = new Map(), succs = new Map();
+  const get = (m, k) => { if (!m.has(k)) m.set(k, []); return m.get(k); };
+  for (const [a, b] of edges) { get(succs, a).push(b); get(preds, b).push(a); }
+  return { preds: k => preds.get(k) || [], succs: k => succs.get(k) || [] };
+}
+
+function closure(start, next) {
+  const seen = new Set(), stack = [...next(start)];
+  while (stack.length) {
+    const k = stack.pop();
+    if (!seen.has(k)) { seen.add(k); stack.push(...next(k)); }
+  }
+  return seen;
+}
+
+function visibleGraph() {
+  const nodes = DATA.nodes.filter(n => state.defs || !n.isDef);
+  const ids = new Set(nodes.map(n => n.id));
+  let edges = DATA.edges.filter(([a, b]) => ids.has(a) && ids.has(b));
+  if (state.reduce) {
+    const adj = adjacency(edges);
+    edges = edges.filter(([a, b]) =>
+      !adj.succs(a).some(m => m !== b && closure(m, adj.succs).has(b)));
+  }
+  return { nodes, edges };
+}
+
+/* Layered layout: dependencies above, dependents below. */
+function layout({ nodes, edges }) {
+  const H = 34, GAP_Y = 58, GAP_X = 26, PAD = 24;
+  const adj = adjacency(edges);
+  const layer = new Map();
+  const depth = id => {
+    if (!layer.has(id)) layer.set(id, Math.max(-1, ...adj.preds(id).map(depth)) + 1);
+    return layer.get(id);
+  };
+  nodes.forEach(n => depth(n.id));
+  // A lemma that depends on nothing sits just above its first use.
+  for (const n of nodes) {
+    if (!adj.preds(n.id).length && adj.succs(n.id).length)
+      layer.set(n.id, Math.min(...adj.succs(n.id).map(s => layer.get(s))) - 1);
+  }
+
+  const items = new Map();   // id -> { id, layer, w, x, dummy }
+  const layers = [];
+  const add = (id, l, w, dummy) => {
+    const it = { id, layer: l, w, x: 0, dummy };
+    items.set(id, it);
+    (layers[l] = layers[l] || []).push(it);
+    return it;
+  };
+  for (const n of nodes) add(n.id, layer.get(n.id), [...n.id].length * 7.9 + 26, false);
+  for (let l = 0; l < layers.length; l++) layers[l] = layers[l] || [];
+
+  // Split edges that span several layers so they are routed around nodes.
+  const up = new Map(), down = new Map();
+  const link = (a, b) => {
+    (down.get(a) || down.set(a, []).get(a)).push(b);
+    (up.get(b) || up.set(b, []).get(b)).push(a);
+  };
+  const chains = edges.map(([a, b], i) => {
+    const chain = [a];
+    for (let l = layer.get(a) + 1; l < layer.get(b); l++) chain.push(add(`~${i}:${l}`, l, 0, true).id);
+    chain.push(b);
+    for (let k = 0; k + 1 < chain.length; k++) link(chain[k], chain[k + 1]);
+    return { a, b, chain };
+  });
+  const nb = (m, id) => m.get(id) || [];
+
+  // Order each layer to reduce crossings (barycentre sweeps, keep the best).
+  const pos = new Map();
+  const index = () => layers.forEach(L => L.forEach((it, i) => pos.set(it.id, i)));
+  const crossings = () => {
+    let c = 0;
+    for (let l = 0; l + 1 < layers.length; l++) {
+      const segs = [];
+      for (const it of layers[l]) for (const t of nb(down, it.id)) segs.push([pos.get(it.id), pos.get(t)]);
+      for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++)
+        if ((segs[i][0] - segs[j][0]) * (segs[i][1] - segs[j][1]) < 0) c++;
+    }
+    return c;
+  };
+  const sweep = (L, m) => {
+    const key = new Map(L.map(it => {
+      const ns = nb(m, it.id);
+      return [it.id, ns.length ? ns.reduce((s, k) => s + pos.get(k), 0) / ns.length : pos.get(it.id)];
+    }));
+    L.sort((p, q) => key.get(p.id) - key.get(q.id));
+    L.forEach((it, i) => pos.set(it.id, i));
+  };
+  index();
+  let best = { c: crossings(), order: layers.map(L => [...L]) };
+  for (let iter = 0; iter < 24 && best.c > 0; iter++) {
+    if (iter % 2 === 0) for (let l = 1; l < layers.length; l++) sweep(layers[l], up);
+    else for (let l = layers.length - 2; l >= 0; l--) sweep(layers[l], down);
+    const c = crossings();
+    if (c < best.c) best = { c, order: layers.map(L => [...L]) };
+  }
+  best.order.forEach((L, l) => { layers[l] = L; });
+  index();
+
+  // Horizontal positions: pull every node towards its neighbours, keeping the order.
+  const sep = (p, q) => (p.w + q.w) / 2 + (p.dummy && q.dummy ? 14 : GAP_X);
+  for (const L of layers) L.forEach((it, i) => { it.x = i ? L[i - 1].x + sep(L[i - 1], it) : 0; });
+  const centre = () => {
+    const widest = Math.max(...layers.map(L => L.length ? L[L.length - 1].x - L[0].x : 0));
+    for (const L of layers) if (L.length) {
+      const shift = (widest - (L[L.length - 1].x + L[0].x)) / 2;
+      L.forEach(it => { it.x += shift; });
+    }
+  };
+  centre();
+  const place = (L, want) => {
+    const lo = [], hi = [];
+    L.forEach((it, i) => { lo[i] = i ? Math.max(want[i], lo[i - 1] + sep(L[i - 1], it)) : want[i]; });
+    for (let i = L.length - 1; i >= 0; i--)
+      hi[i] = i < L.length - 1 ? Math.min(want[i], hi[i + 1] - sep(L[i], L[i + 1])) : want[i];
+    L.forEach((it, i) => { it.x = (lo[i] + hi[i]) / 2; });
+  };
+  for (let iter = 0; iter < 40; iter++) {
+    const order = iter % 2 ? [...layers].reverse() : layers;
+    for (const L of order) {
+      place(L, L.map(p => {
+        const ns = [...nb(up, p.id), ...nb(down, p.id)];
+        return ns.length ? ns.reduce((s, k) => s + items.get(k).x, 0) / ns.length : p.x;
+      }));
+    }
+  }
+  let minX = Infinity, maxX = -Infinity;
+  for (const p of items.values()) { minX = Math.min(minX, p.x - p.w / 2); maxX = Math.max(maxX, p.x + p.w / 2); }
+  for (const p of items.values()) { p.x += PAD - minX; p.y = PAD + H / 2 + p.layer * (H + GAP_Y); }
+
+  const paths = chains.map(({ a, b, chain }) => {
+    const pts = chain.map(k => items.get(k));
+    let d = `M${pts[0].x.toFixed(1)},${(pts[0].y + H / 2).toFixed(1)}`;
+    for (let k = 1; k < pts.length; k++) {
+      const p = pts[k - 1], q = pts[k], last = k === pts.length - 1;
+      const y0 = p.y + H / 2, y1 = q.y - H / 2 - (last ? 5 : 0), ym = (y0 + y1) / 2;
+      d += ` C${p.x.toFixed(1)},${ym.toFixed(1)} ${q.x.toFixed(1)},${ym.toFixed(1)} ${q.x.toFixed(1)},${y1.toFixed(1)}`;
+      if (!last) d += ` L${q.x.toFixed(1)},${(q.y + H / 2).toFixed(1)}`;
+    }
+    return { a, b, d };
+  });
+  return {
+    width: maxX - minX + 2 * PAD,
+    height: 2 * PAD + layers.length * H + (layers.length - 1) * GAP_Y,
+    H, paths, crossings: best.c,
+    boxes: nodes.map(n => ({ n, ...items.get(n.id) })),
+  };
+}
+
+function render() {
+  view = visibleGraph();
+  if (typeof document === 'undefined') return layout(view);
+  const g = layout(view);
+  const marker = id => `<marker id="${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7"
+    markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>`;
+  const edges = g.paths.map(p =>
+    `<path class="edge" data-a="${esc(p.a)}" data-b="${esc(p.b)}" d="${p.d}" marker-end="url(#arrow)"/>`).join('');
+  const nodes = g.boxes.map(({ n, x, y, w }) => `
+    <g class="node ${n.kind}" data-id="${esc(n.id)}" tabindex="0" role="button"
+       aria-label="${esc(n.kind + ' ' + n.id)}" style="--c:${colour(n)}">
+      <rect x="${(x - w / 2).toFixed(1)}" y="${(y - g.H / 2).toFixed(1)}" width="${w.toFixed(1)}"
+            height="${g.H}" rx="${n.isDef ? g.H / 2 : 6}"/>
+      <text x="${x.toFixed(1)}" y="${y.toFixed(1)}">${esc(n.id)}</text>
+    </g>`).join('');
+  document.getElementById('graph').innerHTML = `
+    <svg width="${Math.ceil(g.width)}" height="${Math.ceil(g.height)}"
+         viewBox="0 0 ${Math.ceil(g.width)} ${Math.ceil(g.height)}" role="img"
+         aria-label="Dependency graph: an arrow points from a declaration to one that uses it">
+      <defs>${marker('arrow')}${marker('arrow-hl')}</defs>${edges}${nodes}
+    </svg>`;
+  highlight();
+}
+
+function highlight() {
+  const active = state.hover || state.selected;
+  const shown = active && view.nodes.some(n => n.id === active);
+  const adj = adjacency(view.edges);
+  const upSet = shown ? closure(active, adj.preds).add(active) : null;
+  const downSet = shown ? closure(active, adj.succs).add(active) : null;
+  for (const el of document.querySelectorAll('.node')) {
+    const id = el.dataset.id;
+    el.classList.toggle('dim', !!shown && !upSet.has(id) && !downSet.has(id));
+    el.classList.toggle('sel', id === state.selected);
+  }
+  for (const el of document.querySelectorAll('.edge')) {
+    const { a, b } = el.dataset;
+    const on = !!shown && ((upSet.has(a) && upSet.has(b)) || (downSet.has(a) && downSet.has(b)));
+    el.classList.toggle('hl', on);
+    el.classList.toggle('dim', !!shown && !on);
+    el.setAttribute('marker-end', on ? 'url(#arrow-hl)' : 'url(#arrow)');
+  }
+}
+
+function chips(ids) {
+  if (!ids.length) return '<em>none</em>';
+  return ids.map(id =>
+    `<button data-go="${esc(id)}" style="--c:${colour(byId.get(id))}">${esc(id)}</button>`).join('');
+}
+
+function renderPanel() {
+  const panel = document.getElementById('panel');
+  const n = byId.get(state.selected);
+  if (!n) {
+    panel.innerHTML = '<p class="meta">Select a declaration to see its statement and what it depends on.</p>';
+    return;
+  }
+  const uses = DATA.edges.filter(e => e[1] === n.id).map(e => e[0]);
+  const usedBy = DATA.edges.filter(e => e[0] === n.id).map(e => e[1]);
+  const lines = n.endLine > n.line ? `lines ${n.line}–${n.endLine}` : `line ${n.line}`;
+  const src = DATA.sourceUrl
+    ? `<a href="${esc(DATA.sourceUrl)}#L${n.line}-L${n.endLine}">${lines}</a>` : lines;
+  panel.innerHTML = `
+    <h2 class="mono">${esc(n.id)}</h2>
+    <div class="meta">${esc(n.kind)} · ${esc(sectionName(n.section))} · ${src}</div>
+    ${n.doc ? `<p>${linkify(n.doc)}</p>` : ''}
+    <pre>${esc(n.stmt)}</pre>
+    <h3>Uses</h3><div class="chips">${chips(uses)}</div>
+    <h3>Used by</h3><div class="chips">${chips(usedBy)}</div>`;
+}
+
+function select(id) {
+  state.selected = id;
+  const n = byId.get(id);
+  if (n && n.isDef && !state.defs) {
+    state.defs = true;
+    document.getElementById('t-defs').checked = true;
+    render();
+  } else highlight();
+  renderPanel();
+}
+
+function init() {
+  document.getElementById('title').textContent = `${DATA.title} — dependency graph`;
+  const count = k => DATA.nodes.filter(n => n.kind === k).length;
+  const stats = `${count('lemma')} lemmas, ${count('theorem')} theorem(s) and `
+    + `${DATA.nodes.filter(n => n.isDef).length} definitions. `
+    + 'An arrow points from a declaration to one that uses it; '
+    + 'hover or select a node to trace everything it relies on and everything that relies on it.';
+  const first = DATA.moduleDoc.split(/\n\s*\n/)[0].replace(/\s+/g, ' ');
+  document.getElementById('intro').innerHTML = (first ? linkify(first) + ' ' : '') + esc(stats);
+  document.getElementById('legend').innerHTML = DATA.sections.map(s =>
+    `<span><i style="--c:var(--s${sectionIndex(s)})"></i>${esc(sectionName(s))}</span>`).join('');
+
+  const graph = document.getElementById('graph');
+  const nodeOf = e => e.target.closest && e.target.closest('.node');
+  graph.addEventListener('click', e => { const el = nodeOf(e); select(el ? el.dataset.id : null); });
+  graph.addEventListener('keydown', e => {
+    const el = nodeOf(e);
+    if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(el.dataset.id); }
+    if (e.key === 'Escape') select(null);
+  });
+  graph.addEventListener('mouseover', e => {
+    const el = nodeOf(e);
+    const id = el ? el.dataset.id : null;
+    if (id !== state.hover) { state.hover = id; highlight(); }
+  });
+  graph.addEventListener('mouseleave', () => { state.hover = null; highlight(); });
+  document.getElementById('panel').addEventListener('click', e => {
+    const b = e.target.closest('[data-go]');
+    if (b) select(b.dataset.go);
+  });
+  document.getElementById('t-defs').addEventListener('change', e => { state.defs = e.target.checked; render(); });
+  document.getElementById('t-reduce').addEventListener('change', e => { state.reduce = e.target.checked; render(); });
+
+  const main = DATA.nodes.filter(n => n.kind === 'theorem').pop();
+  state.selected = main ? main.id : null;
+  render();
+  renderPanel();
+}
+
+if (typeof document !== 'undefined') init();
+</script>
+</body>
+</html>
