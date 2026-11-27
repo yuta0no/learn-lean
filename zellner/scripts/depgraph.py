@@ -50,6 +50,64 @@ def strip_comments(src):
     return "".join(out), blocks
 
 
+TEX_ENV = re.compile(
+    r"\\begin\{(definition|lemma|theorem)\}\[\\texttt\{(.*?)\}\]\s*(?:\\label\{[^}]*\})?"
+    r"(.*?)\\end\{\1\}", re.S)
+TEX_MATH = re.compile(r"(\\\[.*?\\\]|\$[^$]*\$)", re.S)
+
+
+def html_escape(s):
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def tex_to_html(body):
+    """Convert the small LaTeX subset used for statements to HTML; math is left for KaTeX."""
+    kept = []
+
+    def keep(html):
+        kept.append(html)
+        return f"\x00{len(kept) - 1}\x00"
+
+    # \texttt{...} (may contain escaped braces and `$\|$`) becomes <code>.
+    out, i = [], 0
+    while True:
+        j = body.find("\\texttt{", i)
+        if j < 0:
+            out.append(body[i:])
+            break
+        out.append(body[i:j])
+        k, depth = j + 8, 1
+        while k < len(body) and depth:
+            if body[k] == "\\":
+                k += 2
+                continue
+            depth += {"{": 1, "}": -1}.get(body[k], 0)
+            k += 1
+        text = body[j + 8:k - 1].replace("$", "").replace("\\|", "‖")
+        text = re.sub(r"\\([_{}#%&])", r"\1", text)
+        out.append(keep(f"<code>{html_escape(text)}</code>"))
+        i = k
+    body = "".join(out)
+
+    body = "".join(keep(html_escape(part)) if n % 2 else part
+                   for n, part in enumerate(TEX_MATH.split(body)))
+    body = html_escape(body)
+    body = re.sub(r"\\begin\{(?:itemize|description)\}", "<ul>", body)
+    body = re.sub(r"\\end\{(?:itemize|description)\}", "</ul>", body)
+    body = body.replace("\\begin{enumerate}", "<ol>").replace("\\end{enumerate}", "</ol>")
+    body = re.sub(r"\\item\[([^\]]*)\]", r'<li><span class="tag">\1</span> ', body)
+    body = body.replace("\\item", "<li>")
+    body = re.sub(r"\\emph\{([^{}]*)\}", r"<em>\1</em>", body)
+    body = "".join(f"<p>{para.strip()}</p>" for para in re.split(r"\n\s*\n", body) if para.strip())
+    return re.sub("\x00(\\d+)\x00", lambda m: kept[int(m.group(1))], body)
+
+
+def parse_tex(path):
+    """Statements keyed by Lean name, from `\\begin{lemma}[\\texttt{name}] ... \\end{lemma}`."""
+    src = Path(path).read_text(encoding="utf-8")
+    return {re.sub(r"\\(.)", r"\1", m.group(2)): tex_to_html(m.group(3)) for m in TEX_ENV.finditer(src)}
+
+
 def parse(path):
     src = Path(path).read_text(encoding="utf-8")
     code, blocks = strip_comments(src)
@@ -138,12 +196,20 @@ def main():
     ap.add_argument("--title", help="page title (default: the file name)")
     ap.add_argument("--source-url", default="",
                     help="URL of the Lean file on GitHub; nodes link to their lines")
+    ap.add_argument("--tex", help="LaTeX file with one statement per declaration, each in "
+                    r"\begin{lemma}[\texttt{name}] ... \end{lemma} (or definition/theorem)")
     ap.add_argument("--json", action="store_true", help="print the graph as JSON and exit")
     args = ap.parse_args()
 
     data = parse(args.lean_file)
     data["title"] = args.title or Path(args.lean_file).name
     data["sourceUrl"] = args.source_url
+    tex = parse_tex(args.tex) if args.tex else {}
+    for node in data["nodes"]:
+        node["tex"] = tex.get(node["id"], "")
+    missing = [n["id"] for n in data["nodes"] if tex and not n["tex"]]
+    if missing:
+        print("no LaTeX statement for: " + ", ".join(missing))
     if args.json:
         print(json.dumps(data, ensure_ascii=False, indent=1))
         return

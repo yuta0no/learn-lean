@@ -1,3 +1,4 @@
+import Lean
 import Mathlib
 
 /-!
@@ -43,7 +44,7 @@ noncomputable def objective (p₀ L q : Θ → ℝ) : ℝ :=
 noncomputable def Z (p₀ L : Θ → ℝ) : ℝ := ∫ θ, p₀ θ * exp (-L θ)
 noncomputable def qB (p₀ L : Θ → ℝ) (θ : Θ) : ℝ := p₀ θ * exp (-L θ) / Z p₀ L
 
-/-! 1. Pointwise inequalities for real numbers -/
+/-! 1. An elementary inequality -/
 
 lemma sub_le_mul_log_div {a b : ℝ} (ha : 0 ≤ a) (hb : 0 ≤ b) (h : 0 < a → 0 < b) :
     a - b ≤ a * log (a / b) := by
@@ -101,11 +102,7 @@ lemma mul_log_div_eq_sub_iff {a b : ℝ} (ha : 0 ≤ a) (hb : 0 ≤ b) (h : 0 < 
     · simp [hb0]
     · rw [div_self hb0, Real.log_one, mul_zero, sub_self]
 
-/-! 2. Gibbs's inequality on pdf -/
-
-/-- lemma : KL(q || q) = 0 -/
-lemma kl_self (q : Θ → ℝ) : kl q q = 0 := by
-  simp [kl]
+/-! 2. Gibbs' inequality -/
 
 /-- KL(q || r) = ∫ (q log (q/r) - q + r) -/
 lemma kl_eq_integral_gibbs {q r : Θ → ℝ} (hq : IsDensity q) (hr : IsDensity r)
@@ -147,7 +144,7 @@ lemma ae_eq_of_kl_eq_zero {q r : Θ → ℝ} (hq : IsDensity q) (hr : IsDensity 
   have h2 : q θ * log (q θ / r θ) = q θ - r θ := by linarith
   exact (mul_log_div_eq_sub_iff (hq.nonneg θ) (hr.nonneg θ) hθs).mp h2
 
-/-! 3. Normalizing constant Z -/
+/-! 3. `qB` is a probability density -/
 
 lemma Z_pos {p₀ L : Θ → ℝ} (hp₀ : IsDensity p₀)
     (hZint : Integrable (fun θ ↦ p₀ θ * exp (-L θ))) :
@@ -170,26 +167,11 @@ lemma Z_pos {p₀ L : Θ → ℝ} (hp₀ : IsDensity p₀)
   · -- case Z > 0
     exact hpos
 
-/-! 4. Generalized posterior qB -/
-
 lemma qB_pos {p₀ L : Θ → ℝ} (hp₀ : IsDensity p₀)
     (hZint : Integrable (fun θ ↦ p₀ θ * exp (-L θ))) {θ : Θ} (hθ : 0 < p₀ θ) :
     0 < qB p₀ L θ := by
   rw [qB]
   exact div_pos (mul_pos hθ (exp_pos _)) (Z_pos hp₀ hZint)
-
-lemma supp_qB {p₀ L q : Θ → ℝ} (hp₀ : IsDensity p₀)
-    (hZint : Integrable (fun θ ↦ p₀ θ * exp (-L θ))) (hq : Admissible p₀ L q) :
-    ∀ᵐ θ, 0 < q θ → 0 < qB p₀ L θ := by
-  filter_upwards [hq.supp] with θ hθs
-  intro hqpos
-  have hθ : 0 < p₀ θ := by
-    rcases (hp₀.nonneg θ).eq_or_lt with hp0 | hppos
-    · -- case p₀ θ = 0
-      apply absurd (hθs hp0.symm) hqpos.ne'
-    · -- case p₀ θ > 0
-      exact hppos
-  exact qB_pos hp₀ hZint hθ
 
 lemma isDensity_qB {p₀ L : Θ → ℝ} (hp₀ : IsDensity p₀)
     (hL : Measurable L) (hZint : Integrable (fun θ ↦ p₀ θ * exp (-L θ))) :
@@ -207,6 +189,8 @@ lemma isDensity_qB {p₀ L : Θ → ℝ} (hp₀ : IsDensity p₀)
     unfold qB
     rw [integral_div, div_eq_one_iff_eq hZ.ne']
     rfl
+
+/-! 4. The value of the objective at `qB` -/
 
 lemma mul_log_div_qB_p₀ {p₀ L : Θ → ℝ} (hp₀ : IsDensity p₀)
     (hZint : Integrable (fun θ ↦ p₀ θ * exp (-L θ))) (θ : Θ) :
@@ -252,7 +236,24 @@ lemma admissible_qB {p₀ L : Θ → ℝ} (hp₀ : IsDensity p₀) (hL : Measura
     rw [h]
     exact (hq.int.mul_const _).neg
 
-/-! 5. Key identities -/
+/-- lemma : KL(q || q) = 0 -/
+lemma kl_self (q : Θ → ℝ) : kl q q = 0 := by
+  simp [kl]
+
+/-! 5. Rewriting the objective as `KL(q ‖ qB) - log Z` -/
+
+lemma supp_qB {p₀ L q : Θ → ℝ} (hp₀ : IsDensity p₀)
+    (hZint : Integrable (fun θ ↦ p₀ θ * exp (-L θ))) (hq : Admissible p₀ L q) :
+    ∀ᵐ θ, 0 < q θ → 0 < qB p₀ L θ := by
+  filter_upwards [hq.supp] with θ hθs
+  intro hqpos
+  have hθ : 0 < p₀ θ := by
+    rcases (hp₀.nonneg θ).eq_or_lt with hp0 | hppos
+    · -- case p₀ θ = 0
+      apply absurd (hθs hp0.symm) hqpos.ne'
+    · -- case p₀ θ > 0
+      exact hppos
+  exact qB_pos hp₀ hZint hθ
 
 lemma mul_log_div_qB_ae {p₀ L q : Θ → ℝ} (hp₀ : IsDensity p₀)
     (hZint : Integrable (fun θ ↦ p₀ θ * exp (-L θ))) (hq : Admissible p₀ L q) :
@@ -327,3 +328,33 @@ theorem gibbs_bayes_density
     apply ae_eq_of_kl_eq_zero hq.dens (isDensity_qB hp₀ hL hZint)
       (supp_qB hp₀ hZint hq) (integrable_mul_log_div_qB hp₀ hZint hq)
     linarith
+
+
+open Lean Elab Command
+
+elab "#file_dep_graph" : command => do
+  let env ← getEnv
+  -- このファイルで追加された宣言だけを集める（自動生成された補助宣言は除外）
+  let decls := env.constants.foldStage2 (fun acc n ci =>
+    let keep := (ci matches .thmInfo _ || ci matches .defnInfo _)
+      && !n.isInternal && !Meta.isMatcherCore env n
+    if keep then acc.push (n, ci) else acc) #[]
+  let names : NameSet := decls.foldl (fun s (n, _) => s.insert n) {}
+  let mut out := "digraph G {\n  node [fontname=\"Helvetica\", style=\"filled,rounded\"];\n"
+  for (n, ci) in decls do
+    let used := ci.getUsedConstantsAsSet
+    let isThm := ci matches .thmInfo _
+    let shape := if isThm then "box" else "ellipse"
+    let color :=
+      if used.contains ``sorryAx then "#f4b6b6"   -- sorry を含む：赤
+      else if isThm then "#cfe8cf"                -- 定理・補題：緑
+      else "#dde6f5"                              -- 定義：青
+    out := out ++ s!"  \"{n}\" [shape={shape}, fillcolor=\"{color}\"];\n"
+    for m in used.toList do
+      if names.contains m && m != n then
+        -- 矢印は「m が n の証明で使われる」の向き
+        out := out ++ s!"  \"{m}\" -> \"{n}\";\n"
+  out := out ++ "}"
+  logInfo out
+
+#file_dep_graph

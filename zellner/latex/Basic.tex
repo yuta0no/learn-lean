@@ -1,0 +1,267 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{newunicodechar}
+\newunicodechar{‖}{\ensuremath{\|}}
+\newunicodechar{≤}{\ensuremath{\le}}
+\newunicodechar{≥}{\ensuremath{\ge}}
+\newunicodechar{⇔}{\ensuremath{\iff}}
+\newunicodechar{∞}{\ensuremath{\infty}}
+\newunicodechar{⁻}{\ensuremath{^{-}}}
+\newunicodechar{ᵐ}{\ensuremath{^{m}}}
+\newunicodechar{₀}{\ensuremath{_0}}
+\newunicodechar{θ}{\ensuremath{\theta}}
+\newunicodechar{Θ}{\ensuremath{\Theta}}
+\newunicodechar{ℝ}{\ensuremath{\mathbb{R}}}
+\newunicodechar{→}{\ensuremath{\to}}
+\newunicodechar{↦}{\ensuremath{\mapsto}}
+\newunicodechar{∀}{\ensuremath{\forall}}
+\newunicodechar{∫}{\ensuremath{\int}}
+\newunicodechar{∣}{\ensuremath{\mid}}
+\newunicodechar{·}{\ensuremath{\cdot}}
+\newunicodechar{∘}{\ensuremath{\circ}}
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\title{Generalized Bayes posterior as a minimizer\\\large (generated from \texttt{Zellner/Basic.lean} with LeanTeX)}
+\date{}
+\begin{document}
+\maketitle
+Throughout, $\Theta$ is a measure space with measure $d\theta$, and
+$\log 0 = 0$, $x / 0 = 0$ as in Lean.
+
+\begin{definition}[\texttt{IsDensity}]\label{lean:IsDensity}
+\texttt{q} is a probability density function
+
+For $q : \Theta \to \mathbb{R}$, we say $q\text{ is a probability density}$ if
+\begin{description}
+  \item[(meas)] $q\text{ is measurable}$
+  \item[(nonneg)] $\forall \theta : \Theta,\ 0 \leq q(\theta)$
+  \item[(int)] $\int \left|q(\theta)\right|\,d\theta < \infty$
+  \item[(one)] $\int q(\theta)\,d\theta = 1$
+\end{description}
+\end{definition}
+
+\begin{definition}[\texttt{kl}]\label{lean:kl}
+KL divergence: ∫ q log(q/p)
+
+Note that Lean's conventions \texttt{log 0 = 0} and \texttt{x / 0 = 0} are used,
+so this is only meaningful when \texttt{q = 0} almost everywhere on \texttt{\{p = 0\}}.
+
+For $q, p : \Theta \to \mathbb{R}$,
+\[ \mathrm{KL}(q \,\|\, p) := \int q(\theta) \cdot \log\left(\frac{q(\theta)}{p(\theta)}\right)\,d\theta \]
+\end{definition}
+
+\begin{definition}[\texttt{Admissible}]\label{lean:Admissible}
+For $p_0, L, q : \Theta \to \mathbb{R}$, we say $q \in \mathcal{A}(p_0, L)$ if
+\begin{description}
+  \item[(dens)] $q\text{ is a probability density}$
+  \item[(supp)] $p_0(\theta) = 0 \implies q(\theta) = 0\quad\text{for a.e. } \theta$
+  \item[(int)] $\int \left|q(\theta) \cdot \left(L(\theta) + \log\left(\frac{q(\theta)}{p_0(\theta)}\right)\right)\right|\,d\theta < \infty$
+\end{description}
+\end{definition}
+
+\begin{definition}[\texttt{objective}]\label{lean:objective}
+\texttt{E\_q[L] + KL(q $\|$ p₀)}, written as a single integral
+
+For $p_0, L, q : \Theta \to \mathbb{R}$,
+\[ \mathcal{L}_{p_0, L}(q) := \int q(\theta) \cdot \left(L(\theta) + \log\left(\frac{q(\theta)}{p_0(\theta)}\right)\right)\,d\theta \]
+\end{definition}
+
+\begin{definition}[\texttt{Z}]\label{lean:Z}
+For $p_0, L : \Theta \to \mathbb{R}$,
+\[ Z_{p_0, L} := \int p_0(\theta) \cdot \exp( - L(\theta))\,d\theta \]
+\end{definition}
+
+\begin{definition}[\texttt{qB}]\label{lean:qB}
+For $p_0, L : \Theta \to \mathbb{R}$, $\theta : \Theta$,
+\[ q_{B}(\theta) := \frac{p_0(\theta) \cdot \exp( - L(\theta))}{Z_{p_0, L}} \]
+\end{definition}
+
+\begin{lemma}[\texttt{sub\_le\_mul\_log\_div}]\label{lean:sub_le_mul_log_div}
+Let $a, b : \mathbb{R}$. Assume
+\begin{itemize}
+  \item $0 \leq a$
+  \item $0 \leq b$
+  \item $0 < a \implies 0 < b$
+\end{itemize}
+Then
+\[ a - b \leq a \cdot \log\left(\frac{a}{b}\right) \]
+\end{lemma}
+
+\begin{lemma}[\texttt{mul\_log\_div\_eq\_sub\_iff}]\label{lean:mul_log_div_eq_sub_iff}
+Let $a, b : \mathbb{R}$. Assume
+\begin{itemize}
+  \item $0 \leq a$
+  \item $0 \leq b$
+  \item $0 < a \implies 0 < b$
+\end{itemize}
+Then
+\[ a \cdot \log\left(\frac{a}{b}\right) = a - b ⇔ a = b \]
+\end{lemma}
+
+\begin{lemma}[\texttt{kl\_self}]\label{lean:kl_self}
+lemma : KL(q $\|$ q) = 0
+
+Let $q : \Theta \to \mathbb{R}$. \[ \mathrm{KL}(q \,\|\, q) = 0 \]
+\end{lemma}
+
+\begin{lemma}[\texttt{kl\_eq\_integral\_gibbs}]\label{lean:kl_eq_integral_gibbs}
+KL(q $\|$ r) = ∫ (q log (q/r) - q + r)
+
+Let $q, r : \Theta \to \mathbb{R}$. Assume
+\begin{itemize}
+  \item $q\text{ is a probability density}$
+  \item $r\text{ is a probability density}$
+  \item $\int \left|q(\theta) \cdot \log\left(\frac{q(\theta)}{r(\theta)}\right)\right|\,d\theta < \infty$
+\end{itemize}
+Then
+\[ \mathrm{KL}(q \,\|\, r) = \int \left(q(\theta) \cdot \log\left(\frac{q(\theta)}{r(\theta)}\right) - q(\theta) + r(\theta)\right)\,d\theta \]
+\end{lemma}
+
+\begin{lemma}[\texttt{kl\_nonneg}]\label{lean:kl_nonneg}
+lemma : KL(q $\|$ r) ≥ 0
+
+Let $q, r : \Theta \to \mathbb{R}$. Assume
+\begin{itemize}
+  \item $q\text{ is a probability density}$
+  \item $r\text{ is a probability density}$
+  \item $0 < q(\theta) \implies 0 < r(\theta)\quad\text{for a.e. } \theta$
+  \item $\int \left|q(\theta) \cdot \log\left(\frac{q(\theta)}{r(\theta)}\right)\right|\,d\theta < \infty$
+\end{itemize}
+Then
+\[ 0 \leq \mathrm{KL}(q \,\|\, r) \]
+\end{lemma}
+
+\begin{lemma}[\texttt{ae\_eq\_of\_kl\_eq\_zero}]\label{lean:ae_eq_of_kl_eq_zero}
+lemma: KL(q $\|$ r) = 0 → q = r (a.e.)
+
+Let $q, r : \Theta \to \mathbb{R}$. Assume
+\begin{itemize}
+  \item $q\text{ is a probability density}$
+  \item $r\text{ is a probability density}$
+  \item $0 < q(\theta) \implies 0 < r(\theta)\quad\text{for a.e. } \theta$
+  \item $\int \left|q(\theta) \cdot \log\left(\frac{q(\theta)}{r(\theta)}\right)\right|\,d\theta < \infty$
+  \item $\mathrm{KL}(q \,\|\, r) = 0$
+\end{itemize}
+Then
+\[ q(\theta) = r(\theta)\quad\text{for a.e. } \theta \]
+\end{lemma}
+
+\begin{lemma}[\texttt{Z\_pos}]\label{lean:Z_pos}
+Let $p_0, L : \Theta \to \mathbb{R}$. Assume
+\begin{itemize}
+  \item $p_0\text{ is a probability density}$
+  \item $\int \left|p_0(\theta) \cdot \exp( - L(\theta))\right|\,d\theta < \infty$
+\end{itemize}
+Then
+\[ 0 < Z_{p_0, L} \]
+\end{lemma}
+
+\begin{lemma}[\texttt{qB\_pos}]\label{lean:qB_pos}
+Let $p_0, L : \Theta \to \mathbb{R}$, $\theta : \Theta$. Assume
+\begin{itemize}
+  \item $p_0\text{ is a probability density}$
+  \item $\int \left|p_0(\theta) \cdot \exp( - L(\theta))\right|\,d\theta < \infty$
+  \item $0 < p_0(\theta)$
+\end{itemize}
+Then
+\[ 0 < q_{B}(\theta) \]
+\end{lemma}
+
+\begin{lemma}[\texttt{supp\_qB}]\label{lean:supp_qB}
+Let $p_0, L, q : \Theta \to \mathbb{R}$. Assume
+\begin{itemize}
+  \item $p_0\text{ is a probability density}$
+  \item $\int \left|p_0(\theta) \cdot \exp( - L(\theta))\right|\,d\theta < \infty$
+  \item $q \in \mathcal{A}(p_0, L)$
+\end{itemize}
+Then
+\[ 0 < q(\theta) \implies 0 < q_{B}(\theta)\quad\text{for a.e. } \theta \]
+\end{lemma}
+
+\begin{lemma}[\texttt{isDensity\_qB}]\label{lean:isDensity_qB}
+Let $p_0, L : \Theta \to \mathbb{R}$. Assume
+\begin{itemize}
+  \item $p_0\text{ is a probability density}$
+  \item $L\text{ is measurable}$
+  \item $\int \left|p_0(\theta) \cdot \exp( - L(\theta))\right|\,d\theta < \infty$
+\end{itemize}
+Then
+\[ q_{B}\text{ is a probability density} \]
+\end{lemma}
+
+\begin{lemma}[\texttt{mul\_log\_div\_qB\_p₀}]\label{lean:mul_log_div_qB_p0}
+Let $p_0, L : \Theta \to \mathbb{R}$, $\theta : \Theta$. Assume
+\begin{itemize}
+  \item $p_0\text{ is a probability density}$
+  \item $\int \left|p_0(\theta) \cdot \exp( - L(\theta))\right|\,d\theta < \infty$
+\end{itemize}
+Then
+\[ q_{B}(\theta) \cdot \log\left(\frac{q_{B}(\theta)}{p_0(\theta)}\right) = q_{B}(\theta) \cdot ( - L(\theta) - \log(Z_{p_0, L})) \]
+\end{lemma}
+
+\begin{lemma}[\texttt{admissible\_qB}]\label{lean:admissible_qB}
+Let $p_0, L : \Theta \to \mathbb{R}$. Assume
+\begin{itemize}
+  \item $p_0\text{ is a probability density}$
+  \item $L\text{ is measurable}$
+  \item $\int \left|p_0(\theta) \cdot \exp( - L(\theta))\right|\,d\theta < \infty$
+\end{itemize}
+Then
+\[ q_{B} \in \mathcal{A}(p_0, L) \]
+\end{lemma}
+
+\begin{lemma}[\texttt{mul\_log\_div\_qB\_ae}]\label{lean:mul_log_div_qB_ae}
+Let $p_0, L, q : \Theta \to \mathbb{R}$. Assume
+\begin{itemize}
+  \item $p_0\text{ is a probability density}$
+  \item $\int \left|p_0(\theta) \cdot \exp( - L(\theta))\right|\,d\theta < \infty$
+  \item $q \in \mathcal{A}(p_0, L)$
+\end{itemize}
+Then
+\[ q(\theta) \cdot \log\left(\frac{q(\theta)}{q_{B}(\theta)}\right) = q(\theta) \cdot \left(L(\theta) + \log\left(\frac{q(\theta)}{p_0(\theta)}\right)\right) + q(\theta) \cdot \log(Z_{p_0, L})\quad\text{for a.e. } \theta \]
+\end{lemma}
+
+\begin{lemma}[\texttt{integrable\_mul\_log\_div\_qB}]\label{lean:integrable_mul_log_div_qB}
+Let $p_0, L, q : \Theta \to \mathbb{R}$. Assume
+\begin{itemize}
+  \item $p_0\text{ is a probability density}$
+  \item $\int \left|p_0(\theta) \cdot \exp( - L(\theta))\right|\,d\theta < \infty$
+  \item $q \in \mathcal{A}(p_0, L)$
+\end{itemize}
+Then
+\[ \int \left|q(\theta) \cdot \log\left(\frac{q(\theta)}{q_{B}(\theta)}\right)\right|\,d\theta < \infty \]
+\end{lemma}
+
+\begin{lemma}[\texttt{objective\_eq}]\label{lean:objective_eq}
+Let $p_0, L, q : \Theta \to \mathbb{R}$. Assume
+\begin{itemize}
+  \item $p_0\text{ is a probability density}$
+  \item $\int \left|p_0(\theta) \cdot \exp( - L(\theta))\right|\,d\theta < \infty$
+  \item $q \in \mathcal{A}(p_0, L)$
+\end{itemize}
+Then
+\[ \mathcal{L}_{p_0, L}(q) = \mathrm{KL}(q \,\|\, q_{B}) - \log(Z_{p_0, L}) \]
+\end{lemma}
+
+\begin{theorem}[\texttt{gibbs\_bayes\_density}]\label{lean:gibbs_bayes_density}
+Let $p_0, L : \Theta \to \mathbb{R}$. Assume
+\begin{itemize}
+  \item $p_0\text{ is a probability density}$
+  \item $L\text{ is measurable}$
+  \item $\int \left|p_0(\theta) \cdot \exp( - L(\theta))\right|\,d\theta < \infty$
+\end{itemize}
+Then
+\begin{enumerate}
+  \item $\displaystyle q_{B} \in \mathcal{A}(p_0, L)$
+  \item $\displaystyle \forall q : \Theta \to \mathbb{R},\ q \in \mathcal{A}(p_0, L) \implies \mathcal{L}_{p_0, L}(q_{B}) \leq \mathcal{L}_{p_0, L}(q)$
+  \item $\displaystyle \forall q : \Theta \to \mathbb{R},\ q \in \mathcal{A}(p_0, L) \implies (\mathcal{L}_{p_0, L}(q) = \mathcal{L}_{p_0, L}(q_{B}) \implies (q(\theta) = q_{B}(\theta)\quad\text{for a.e. } \theta))$
+\end{enumerate}
+\end{theorem}
+
+\end{document}

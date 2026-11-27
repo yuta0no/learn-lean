@@ -4,20 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__ · dependency graph</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <style>
   :root {
     --bg: #fbfbfa; --panel: #ffffff; --text: #1c1e21; --muted: #5f6672; --line: #d9dce1;
     --edge: #9aa1ad; --accent: #1d4ed8;
-    --s0: #6b7280; --s1: #2563eb; --s2: #0f766e; --s3: #b45309; --s4: #7c3aed;
-    --s5: #be123c; --s6: #15803d; --s7: #0e7490;
+    --s0: #6b7280; --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+    --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
     --tint: 12%;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #14161a; --panel: #1c1f25; --text: #e7e9ec; --muted: #9ba3af; --line: #343944;
       --edge: #6b7280; --accent: #8ab4ff;
-      --s0: #9ca3af; --s1: #60a5fa; --s2: #2dd4bf; --s3: #fbbf24; --s4: #a78bfa;
-      --s5: #fb7185; --s6: #4ade80; --s7: #22d3ee;
+      --s0: #9ca3af; --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+      --s5: #d55181; --s6: #0ca30c; --s7: #9085e9; --s8: #e66767;
       --tint: 18%;
     }
   }
@@ -39,32 +42,43 @@
   .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); }
   .legend span { display: inline-flex; align-items: center; gap: 6px; }
   .legend i {
-    width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid var(--c);
-    background: color-mix(in srgb, var(--c) var(--tint), var(--panel));
+    min-width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--c);
+    background: color-mix(in srgb, var(--c) 38%, var(--panel));
+    font: 700 10px/13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    text-align: center; color: var(--text);
   }
-  main {
-    display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px;
-    padding: 0 16px 32px; max-width: 1500px; margin: 0 auto;
-  }
-  @media (min-width: 1000px) {
-    main { grid-template-columns: minmax(0, 1fr) 24rem; align-items: start; }
-    #panel { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
-  }
-  #graph, #panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
-  #graph { overflow: auto; }
+  main { padding: 0 16px 32px; max-width: 1500px; margin: 0 auto; }
+  #graph { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: auto; }
   #graph svg { display: block; margin: 0 auto; }
-  #panel { padding: 16px; }
-  #panel h2 { font-size: 1rem; margin: 0 0 2px; overflow-wrap: anywhere; }
-  #panel .meta { color: var(--muted); font-size: 0.85rem; margin-bottom: 10px; }
-  #panel pre {
-    margin: 10px 0; padding: 10px 12px; border-radius: 8px; background: var(--bg);
+  #pop {
+    width: min(46rem, calc(100vw - 32px)); max-height: 86vh; padding: 0; overflow: auto;
+    background: var(--panel); color: var(--text);
+    border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 48px rgb(0 0 0 / 0.3);
+  }
+  #pop::backdrop { background: rgb(0 0 0 / 0.4); }
+  .pop-body { padding: 18px 20px 20px; }
+  #pop .close {
+    float: right; margin: -4px -6px 0 12px; width: 32px; height: 32px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text);
+    font-size: 18px; line-height: 1; cursor: pointer;
+  }
+  #pop h2 { font-size: 1.05rem; margin: 0 0 2px; overflow-wrap: anywhere; }
+  #pop .meta { color: var(--muted); font-size: 0.85rem; }
+  #pop h3 {
+    font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--muted); margin: 18px 0 6px;
+  }
+  #pop pre {
+    margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--bg);
     border: 1px solid var(--line); font-size: 12.5px; line-height: 1.55;
     white-space: pre-wrap; overflow-wrap: anywhere;
   }
-  #panel h3 {
-    font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;
-    color: var(--muted); margin: 14px 0 6px;
-  }
+  .tex p { margin: 0 0 8px; }
+  .tex ul, .tex ol { margin: 0 0 8px; padding-left: 1.5em; }
+  .tex li { margin: 4px 0; }
+  .tex .tag { color: var(--muted); font-size: 0.85rem; }
+  .tex code { font-size: 0.88em; }
+  .tex .katex-display { margin: 0.6em 0; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chips button {
     font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--text);
@@ -79,16 +93,18 @@
     stroke: var(--c); stroke-width: 1.5;
   }
   .node text { fill: var(--text); font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+  .node .badge { fill: color-mix(in srgb, var(--c) 38%, var(--panel)); stroke: none; }
+  .node .num { font-size: 11px; font-weight: 700; }
   .node.theorem rect { stroke-width: 3; }
   .node.theorem text { font-weight: 700; }
   .node.sel rect, .node:focus-visible rect { stroke-width: 3.5; }
   .node:focus-visible rect { stroke: var(--accent); }
   .edge { fill: none; stroke: var(--edge); stroke-width: 1.3; }
-  .edge.hl { stroke: var(--accent); stroke-width: 2; }
+  .edge.hl { stroke: var(--text); stroke-width: 1.8; }
   .dim { opacity: 0.16; }
   .node, .edge { transition: opacity 0.12s; }
   #arrow path { fill: var(--edge); }
-  #arrow-hl path { fill: var(--accent); }
+  #arrow-hl path { fill: var(--text); }
 </style>
 </head>
 <body>
@@ -103,15 +119,30 @@
 </header>
 <main>
   <div id="graph"></div>
-  <aside id="panel"></aside>
+  <dialog id="pop" aria-labelledby="pop-title"></dialog>
 </main>
 <script>
 const DATA = /*__DATA__*/null;
 
 const byId = new Map(DATA.nodes.map(n => [n.id, n]));
-const sectionIndex = s => DATA.sections.indexOf(s) % 8;
-const colour = n => `var(--s${sectionIndex(n.section)})`;
 const sectionName = s => s || 'Definitions';
+// Section number ("2" from "2. Gibbs's inequality"): shown on each node so that
+// the section never has to be read from colour alone.
+const sectionNum = s => (s.match(/^(\d+)\./) || [])[1] || '';
+// Hues are assigned in a fixed order and never reused. Definitions stay grey and a
+// section holding only theorems is drawn in the text colour.
+const sectionColour = new Map();
+{
+  let slot = 0;
+  for (const s of DATA.sections) {
+    const members = DATA.nodes.filter(n => n.section === s);
+    if (members.every(n => n.isDef)) sectionColour.set(s, 'var(--s0)');
+    else if (members.every(n => n.kind === 'theorem')) sectionColour.set(s, 'var(--text)');
+    else sectionColour.set(s, ++slot <= 8 ? `var(--s${slot})` : 'var(--s0)');
+  }
+}
+const colour = n => sectionColour.get(n.section);
+const BADGE = 22;
 const state = { defs: false, reduce: false, selected: null, hover: null };
 let view = { nodes: [], edges: [] };
 
@@ -170,7 +201,7 @@ function layout({ nodes, edges }) {
     (layers[l] = layers[l] || []).push(it);
     return it;
   };
-  for (const n of nodes) add(n.id, layer.get(n.id), [...n.id].length * 7.9 + 26, false);
+  for (const n of nodes) add(n.id, layer.get(n.id), [...n.id].length * 7.9 + 26 + (sectionNum(n.section) ? BADGE : 0), false);
   for (let l = 0; l < layers.length; l++) layers[l] = layers[l] || [];
 
   // Split edges that span several layers so they are routed around nodes.
@@ -278,13 +309,20 @@ function render() {
     markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>`;
   const edges = g.paths.map(p =>
     `<path class="edge" data-a="${esc(p.a)}" data-b="${esc(p.b)}" d="${p.d}" marker-end="url(#arrow)"/>`).join('');
-  const nodes = g.boxes.map(({ n, x, y, w }) => `
+  const nodes = g.boxes.map(({ n, x, y, w }) => {
+    const num = sectionNum(n.section), left = x - w / 2, top = y - g.H / 2;
+    const badge = num ? `
+      <rect class="badge" x="${(left + 3).toFixed(1)}" y="${(top + 3).toFixed(1)}" width="${BADGE}"
+            height="${g.H - 6}" rx="4"/>
+      <text class="num" x="${(left + 3 + BADGE / 2).toFixed(1)}" y="${y.toFixed(1)}">${esc(num)}</text>` : '';
+    return `
     <g class="node ${n.kind}" data-id="${esc(n.id)}" tabindex="0" role="button"
-       aria-label="${esc(n.kind + ' ' + n.id)}" style="--c:${colour(n)}">
-      <rect x="${(x - w / 2).toFixed(1)}" y="${(y - g.H / 2).toFixed(1)}" width="${w.toFixed(1)}"
-            height="${g.H}" rx="${n.isDef ? g.H / 2 : 6}"/>
-      <text x="${x.toFixed(1)}" y="${y.toFixed(1)}">${esc(n.id)}</text>
-    </g>`).join('');
+       aria-label="${esc(n.kind + ' ' + n.id + ', ' + sectionName(n.section))}" style="--c:${colour(n)}">
+      <rect x="${left.toFixed(1)}" y="${top.toFixed(1)}" width="${w.toFixed(1)}"
+            height="${g.H}" rx="${n.isDef ? g.H / 2 : 6}"/>${badge}
+      <text x="${(x + (num ? BADGE / 2 : 0)).toFixed(1)}" y="${y.toFixed(1)}">${esc(n.id)}</text>
+    </g>`;
+  }).join('');
   document.getElementById('graph').innerHTML = `
     <svg width="${Math.ceil(g.width)}" height="${Math.ceil(g.height)}"
          viewBox="0 0 ${Math.ceil(g.width)} ${Math.ceil(g.height)}" role="img"
@@ -320,27 +358,35 @@ function chips(ids) {
     `<button data-go="${esc(id)}" style="--c:${colour(byId.get(id))}">${esc(id)}</button>`).join('');
 }
 
-function renderPanel() {
-  const panel = document.getElementById('panel');
-  const n = byId.get(state.selected);
-  if (!n) {
-    panel.innerHTML = '<p class="meta">Select a declaration to see its statement and what it depends on.</p>';
-    return;
-  }
+function openPop(id) {
+  const n = byId.get(id), pop = document.getElementById('pop');
   const uses = DATA.edges.filter(e => e[1] === n.id).map(e => e[0]);
   const usedBy = DATA.edges.filter(e => e[0] === n.id).map(e => e[1]);
   const lines = n.endLine > n.line ? `lines ${n.line}–${n.endLine}` : `line ${n.line}`;
   const src = DATA.sourceUrl
     ? `<a href="${esc(DATA.sourceUrl)}#L${n.line}-L${n.endLine}">${lines}</a>` : lines;
-  panel.innerHTML = `
-    <h2 class="mono">${esc(n.id)}</h2>
+  const statement = n.tex ? `<h3>Statement</h3><div class="tex">${n.tex}</div>`
+    : n.doc ? `<h3>Description</h3><p>${linkify(n.doc)}</p>` : '';
+  pop.innerHTML = `<div class="pop-body">
+    <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+    <h2 class="mono" id="pop-title">${esc(n.id)}</h2>
     <div class="meta">${esc(n.kind)} · ${esc(sectionName(n.section))} · ${src}</div>
-    ${n.doc ? `<p>${linkify(n.doc)}</p>` : ''}
-    <pre>${esc(n.stmt)}</pre>
+    ${statement}
+    <h3>Lean</h3><pre>${esc(n.stmt)}</pre>
     <h3>Uses</h3><div class="chips">${chips(uses)}</div>
-    <h3>Used by</h3><div class="chips">${chips(usedBy)}</div>`;
+    <h3>Used by</h3><div class="chips">${chips(usedBy)}</div></div>`;
+  const tex = pop.querySelector('.tex');
+  if (tex && window.renderMathInElement) {
+    renderMathInElement(tex, {
+      delimiters: [{ left: '\\[', right: '\\]', display: true }, { left: '$', right: '$', display: false }],
+      throwOnError: false, strict: false,
+    });
+  }
+  if (!pop.open) pop.showModal();
+  pop.scrollTop = 0;
 }
 
+// Selecting a declaration keeps its dependencies traced in the graph and opens its statement.
 function select(id) {
   state.selected = id;
   const n = byId.get(id);
@@ -349,7 +395,7 @@ function select(id) {
     document.getElementById('t-defs').checked = true;
     render();
   } else highlight();
-  renderPanel();
+  if (n) openPop(id);
 }
 
 function init() {
@@ -358,11 +404,11 @@ function init() {
   const stats = `${count('lemma')} lemmas, ${count('theorem')} theorem(s) and `
     + `${DATA.nodes.filter(n => n.isDef).length} definitions. `
     + 'An arrow points from a declaration to one that uses it; '
-    + 'hover or select a node to trace everything it relies on and everything that relies on it.';
+    + 'hover a node to trace everything it relies on and everything that relies on it, and click it to read its statement.';
   const first = DATA.moduleDoc.split(/\n\s*\n/)[0].replace(/\s+/g, ' ');
   document.getElementById('intro').innerHTML = (first ? linkify(first) + ' ' : '') + esc(stats);
   document.getElementById('legend').innerHTML = DATA.sections.map(s =>
-    `<span><i style="--c:var(--s${sectionIndex(s)})"></i>${esc(sectionName(s))}</span>`).join('');
+    `<span><i style="--c:${sectionColour.get(s)}">${esc(sectionNum(s))}</i>${esc(sectionName(s).replace(/^\d+\.\s*/, ''))}</span>`).join('');
 
   const graph = document.getElementById('graph');
   const nodeOf = e => e.target.closest && e.target.closest('.node');
@@ -378,17 +424,16 @@ function init() {
     if (id !== state.hover) { state.hover = id; highlight(); }
   });
   graph.addEventListener('mouseleave', () => { state.hover = null; highlight(); });
-  document.getElementById('panel').addEventListener('click', e => {
+  const pop = document.getElementById('pop');
+  pop.addEventListener('click', e => {
     const b = e.target.closest('[data-go]');
     if (b) select(b.dataset.go);
+    else if (e.target === pop) pop.close();   // click on the backdrop
   });
   document.getElementById('t-defs').addEventListener('change', e => { state.defs = e.target.checked; render(); });
   document.getElementById('t-reduce').addEventListener('change', e => { state.reduce = e.target.checked; render(); });
 
-  const main = DATA.nodes.filter(n => n.kind === 'theorem').pop();
-  state.selected = main ? main.id : null;
   render();
-  renderPanel();
 }
 
 if (typeof document !== 'undefined') init();

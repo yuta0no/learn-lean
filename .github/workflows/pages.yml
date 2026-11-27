@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - zellner/Zellner/Basic.lean
+      - zellner/latex/Basic.tex
       - zellner/scripts/**
       - .github/workflows/pages.yml
   workflow_dispatch:
@@ -29,6 +30,7 @@ jobs:
       - name: Generate the graph
         run: >
           python3 zellner/scripts/depgraph.py zellner/Zellner/Basic.lean
+          --tex zellner/latex/Basic.tex
           -o _site/index.html
           --title "Zellner/Basic.lean"
           --source-url "https://github.com/${{ github.repository }}/blob/${{ github.sha }}/zellner/Zellner/Basic.lean"
